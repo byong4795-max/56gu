@@ -1,0 +1,803 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>全聯紙球製造所</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#171d19;color:white;font-family:"Microsoft JhengHei",sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh}
+#hud{position:fixed;top:10px;left:10px;width:min(260px,65vw);padding:12px;background:#17251de8;border:1px solid #77927c;border-radius:10px;pointer-events:none}
+#hud h2{margin:0 0 7px;color:#a8d8a8;font-size:16px}
+#mission{font-size:12px;line-height:1.6}
+#progress{height:5px;background:#435348;border-radius:10px;margin-top:7px}
+#progressBar{height:100%;width:0;background:#8acb87;border-radius:10px}
+#controls{position:fixed;bottom:8px;left:10px;background:#17251de8;padding:8px 12px;border-radius:9px;font-size:11px;line-height:1.7;pointer-events:none}
+#prompt{position:fixed;bottom:105px;left:50%;transform:translateX(-50%);background:#17251df2;border:1px solid #9cbb9e;padding:10px 16px;border-radius:9px;font-size:13px;font-weight:bold;display:none;pointer-events:none;white-space:nowrap}
+#prompt span{color:#a8e2a7}
+#notice{position:fixed;top:12px;right:10px;background:#263c2e;padding:10px 14px;border-radius:9px;display:none;font-size:13px;z-index:4}
+#start,#complete,#machineDialog{position:fixed;inset:0;background:#15241def;display:flex;align-items:center;justify-content:center;z-index:5;text-align:center;padding:15px}
+.startbox{width:min(420px,95%);background:#263b2d;padding:25px;border-radius:18px;border:1px solid #8ca68e}
+.startbox h1{color:#b4e2ad}
+.startbox p{line-height:1.9;color:#d2dfd2;font-size:14px}
+button{background:#75a66f;border:0;padding:12px 22px;border-radius:9px;font-size:15px;font-weight:bold;cursor:pointer;color:#142318;touch-action:manipulation}
+#complete{display:none;background:#102017ed}
+#complete h1{color:#b5e8a8}
+#machineDialog{display:none;background:#0009;z-index:6}
+.dialogbox{width:min(390px,92%);background:#263b2d;padding:25px;border-radius:18px;border:2px solid #a8d8a8;box-shadow:0 10px 35px #0008}
+.dialogbox .machineIcon{font-size:55px}
+.dialogbox h2{color:#b5e8a8}
+.dialogbox p{line-height:1.8}
+#mobileControls{display:none;position:fixed;inset:0;pointer-events:none}
+#stickArea{position:absolute;left:18px;bottom:22px;width:130px;height:130px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff66;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:50px;height:50px;left:38px;top:38px;border-radius:50%;background:#c4e2bdcc;border:2px solid white;pointer-events:none}
+#interactWrap{position:absolute;right:20px;bottom:30px;pointer-events:auto}
+#interact{width:76px;height:76px;border-radius:50%;background:#7caf6de8;border:3px solid #d9f4d1;font-size:21px}
+#interact small{display:block;font-size:10px}
+#twistBtn{
+ display:none;
+ position:absolute;
+ right:20px;
+ bottom:125px;
+ width:132px;
+ min-height:68px;
+ background:#e1a75c;
+ border:3px solid #ffe0a9;
+ border-radius:14px;
+ color:#35230e;
+ font-size:14px;
+ font-weight:bold;
+ line-height:1.5;
+ box-shadow:0 4px 0 #8b6030;
+ touch-action:manipulation;
+ user-select:none;
+}
+#twistBtn:active{transform:scale(.92);background:#ffd18a;box-shadow:0 1px 0 #8b6030}
+#wirePanel{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(300px,85vw);background:#1d3326;border:1px solid #a4c49e;border-radius:14px;padding:18px;text-align:center;z-index:3;pointer-events:none}
+#wirePanel h3{margin:0 0 10px}
+#wireBar{height:12px;background:#4b584d;border-radius:10px;overflow:hidden;margin:12px 0}
+#wireProgress{height:100%;width:0;background:#a8d88d;transition:.15s}
+@media(pointer:coarse){#mobileControls{display:block}#controls{display:none}#prompt{bottom:180px;font-size:12px}}
+@media(orientation:portrait) and (pointer:coarse){
+ #stickArea{width:110px;height:110px;bottom:15px;left:10px}
+ #stick{left:30px;top:30px}
+ #interactWrap{right:12px;bottom:22px}
+ #twistBtn{right:12px;bottom:110px;width:125px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+<h2>🟢 全聯｜乾貨作業</h2>
+<div id="mission">任務：搬運紙箱</div>
+<div id="progress"><div id="progressBar"></div></div>
+</div>
+
+<div id="controls">WASD／方向鍵：移動<br>E：互動／擰鐵絲　ESC：暫停</div>
+<div id="prompt"></div>
+<div id="notice"></div>
+
+<div id="wirePanel">
+<h3 id="wireTitle">鐵絲綑綁中</h3>
+<div id="wireText">雙手握住鐵絲，交替順時針扭轉！</div>
+<div id="wireBar"><div id="wireProgress"></div></div>
+<div id="wirePercent">0%</div>
+</div>
+
+<div id="mobileControls">
+<div id="stickArea"><div id="stick"></div></div>
+<div id="interactWrap">
+<button id="interact">E<small>互動</small></button>
+</div>
+<button id="twistBtn">🤲 雙手順時針擰</button>
+</div>
+
+<div id="start">
+<div class="startbox">
+<h1>📦 紙球製造所</h1>
+<p>歡迎來到全聯乾貨倉庫！<br>今天要把拆平的紙箱製作成紙球。<br><br>先到紙箱區搬運紙箱，再操作紙箱機。<br>自由探索倉庫，完成今天的工作！<br>手機建議橫向遊玩。</p>
+<button onclick="startGame()">開始工作</button>
+</div>
+</div>
+
+<div id="machineDialog">
+<div class="dialogbox">
+<div class="machineIcon">🏭</div>
+<h2>紙箱機提醒</h2>
+<p style="font-size:20px;font-weight:bold;color:#ffe3a5">哎呀快滿了，該打紙球了！</p>
+<p>紙箱已經放入機器，接下來開始進行打紙球作業吧！</p>
+<button onclick="confirmMachine()">開始打紙球</button>
+</div>
+</div>
+
+<div id="complete">
+<div>
+<div style="font-size:75px">🏆</div>
+<h1>紙球製造完成！</h1>
+<p>恭喜你完成今天的乾貨作業。</p>
+<p>紙球已經放在小平板車上了！</p>
+<p style="font-size:45px">🟤 🛒</p>
+<button onclick="location.reload()">重新遊玩</button>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+const W=1800,H=1200;
+let vw=innerWidth,vh=innerHeight,dpr=1;
+
+function resize(){
+ vw=innerWidth;vh=innerHeight;
+ dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=vw*dpr;
+ canvas.height=vh*dpr;
+ canvas.style.width=vw+"px";
+ canvas.style.height=vh+"px";
+}
+addEventListener("resize",resize);
+resize();
+
+let player={x:470,y:800,speed:3.3,direction:0};
+let camera={x:0,y:0};
+let keys={};
+let running=false,paused=false,step=0;
+let wheelAngle=0;
+let cartPlaced=false;
+let ballOut=false,ballPulled=false;
+let wireHeld=0;
+let wirePlaced=[false,false];
+let wireProgress=[0,0];
+let wireDone=[false,false];
+let twistActive=false;
+let ballY=600;
+let animation=0;
+let twistAnimation=0;
+let touchMove={x:0,y:0};
+let boxHeld=false;
+let boxLoaded=false;
+let dialogOpen=false;
+
+const O={
+ boxSource:{x:520,y:930},
+ boxSlot:{x:800,y:500},
+ door:{x:800,y:550},
+ down:{x:965,y:530},
+ hook:{x:800,y:315},
+ wheel:{x:1035,y:465},
+ wire1:{x:1170,y:720},
+ wire2:{x:1270,y:720},
+ tie1:{x:735,y:500},
+ tie2:{x:870,y:500},
+ cart:{x:550,y:720},
+ up:{x:965,y:530},
+ ball:{x:800,y:600}
+};
+
+const tasks=[
+ "前往紙箱區，拿起拆平紙箱。",
+ "將紙箱搬到紙箱機，放入指定位置。",
+ "走到機器前方，拉下機門。",
+ "操作右側控制面板，按下降按鈕。",
+ "繞到機器後方，將掛鉤拉起並固定。",
+ "走到機器右側，轉動下方轉盤。",
+ "拿起第一根鐵絲，將它帶到紙箱上。",
+ "將第一根鐵絲放好，擰緊成麻花。",
+ "拿起第二根鐵絲，將它帶到紙箱上。",
+ "將第二根鐵絲放好，擰緊成麻花。",
+ "將小平板車放到機器前方。",
+ "回到控制面板，按下上升按鈕。",
+ "紙球稍微彈出後，手動將它拉出來！",
+ "紙球製作完成！"
+];
+
+function startGame(){
+ document.getElementById("start").style.display="none";
+ running=true;
+ updateHUD();
+}
+
+function confirmMachine(){
+ dialogOpen=false;
+ document.getElementById("machineDialog").style.display="none";
+ step=2;
+ updateHUD();
+ notify("開始進行打紙球作業！");
+}
+
+function updateHUD(){
+ document.getElementById("mission").textContent="任務："+tasks[step];
+ document.getElementById("progressBar").style.width=(step/13*100)+"%";
+}
+
+function notify(s){
+ let n=document.getElementById("notice");
+ n.textContent=s;n.style.display="block";
+ clearTimeout(notify.timer);
+ notify.timer=setTimeout(()=>n.style.display="none",1800);
+}
+
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+
+function setWirePanel(){
+ const panel=document.getElementById("wirePanel");
+ const twist=document.getElementById("twistBtn");
+ if(twistActive){
+  panel.style.display="block";
+  twist.style.display="block";
+  let i=wireHeld-1;
+  document.getElementById("wireTitle").textContent="第 "+wireHeld+" 根鐵絲";
+  document.getElementById("wireText").textContent="🤲 雙手握住鐵絲，交替順時針扭轉！";
+  document.getElementById("wireProgress").style.width=wireProgress[i]+"%";
+  document.getElementById("wirePercent").textContent=wireProgress[i]+"%";
+ }else{
+  panel.style.display="none";
+  twist.style.display="none";
+ }
+}
+
+function completeWire(){
+ let i=wireHeld-1;
+ wireProgress[i]=100;
+ wireDone[i]=true;
+ twistActive=false;
+ setWirePanel();
+ notify("第 "+wireHeld+" 根鐵絲已經綑綁完成！");
+ wireHeld=0;
+
+ if(wireDone.every(Boolean)){
+  step=10;
+  notify("兩根鐵絲都已經綑綁完成！");
+ }else{
+  step=8;
+ }
+ updateHUD();
+}
+
+function twistWire(){
+ if(!twistActive||wireHeld===0)return;
+ let i=wireHeld-1;
+ wireProgress[i]=Math.min(100,wireProgress[i]+10);
+ twistAnimation+=Math.PI/3;
+ setWirePanel();
+ if(wireProgress[i]>=100)completeWire();
+}
+
+function interact(){
+ if(!running||paused||dialogOpen)return;
+ const range=100;
+
+ if(step===0){
+  if(distance(player,O.boxSource)>range)return notify("請到紙箱區拿取拆平紙箱！");
+  boxHeld=true;
+  step=1;
+  notify("已經拿起紙箱，請搬到紙箱機！");
+ }
+ else if(step===1){
+  if(!boxHeld)return notify("請先拿起紙箱！");
+  if(distance(player,O.boxSlot)>range)return notify("請把紙箱搬到紙箱機前方！");
+  boxHeld=false;
+  boxLoaded=true;
+  step=2;
+  dialogOpen=true;
+  document.getElementById("machineDialog").style.display="flex";
+  document.getElementById("prompt").style.display="none";
+  updateHUD();
+  return;
+ }
+ else if(step===2){
+  if(distance(player,O.door)>range)return notify("請靠近紙箱機前方！");
+  step=3;notify("機門已經拉下！");
+ }
+ else if(step===3){
+  if(distance(player,O.down)>range)return notify("請靠近控制面板！");
+  step=4;notify("下降完成！");
+ }
+ else if(step===4){
+  if(distance(player,O.hook)>range)return notify("請繞到機器後方！");
+  step=5;notify("掛鉤已經固定！");
+ }
+ else if(step===5){
+  if(distance(player,O.wheel)>range)return notify("請靠近右下方轉盤！");
+  wheelAngle+=Math.PI*2;
+  step=6;notify("轉盤完成，下方門已開啟！");
+ }
+ else if(step===6){
+  if(distance(player,O.wire1)<range){
+   wireHeld=1;step=7;
+   notify("拿起第一根鐵絲，帶到紙箱上！");
+  }else return notify("請到鐵絲區拿取第一根鐵絲！");
+ }
+ else if(step===7){
+  if(wireHeld!==1)return;
+  if(distance(player,O.tie1)>range)return notify("請把鐵絲帶到紙箱左側綑綁位置！");
+  wirePlaced[0]=true;
+  twistActive=true;
+  setWirePanel();
+  notify("鐵絲已放好！雙手順時針擰緊！");
+ }
+ else if(step===8){
+  if(distance(player,O.wire2)<range){
+   wireHeld=2;step=9;
+   notify("拿起第二根鐵絲，帶到紙箱上！");
+  }else return notify("請到鐵絲區拿取第二根鐵絲！");
+ }
+ else if(step===9){
+  if(wireHeld!==2)return;
+  if(distance(player,O.tie2)>range)return notify("請把鐵絲帶到紙箱右側綑綁位置！");
+  wirePlaced[1]=true;
+  twistActive=true;
+  setWirePanel();
+  notify("第二根鐵絲已放好！雙手順時針擰緊！");
+ }
+ else if(step===10){
+  if(distance(player,O.cart)>range)return notify("請靠近平板車！");
+  cartPlaced=true;
+  step=11;
+  notify("平板車已經放到機器前方！");
+ }
+ else if(step===11){
+  if(distance(player,O.up)>range)return notify("請回到控制面板！");
+  step=12;
+  ballOut=true;
+  ballY=600;
+  notify("機器上升！紙球稍微彈出來了！");
+ }
+ else if(step===12){
+  if(distance(player,O.ball)>125)return notify("請靠近紙球！");
+  ballPulled=true;
+  step=13;
+  notify("紙球成功拉出，已經放在平板車上！");
+  setTimeout(()=>document.getElementById("complete").style.display="flex",1200);
+ }
+ updateHUD();
+}
+
+// 鍵盤
+addEventListener("keydown",e=>{
+ let k=e.key.toLowerCase();
+ keys[k]=true;
+ if(k==="e"){
+  if(twistActive)twistWire();
+  else interact();
+ }
+ if(k==="escape"&&!dialogOpen)paused=!paused;
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+// 手機搖桿
+const stickArea=document.getElementById("stickArea");
+const stick=document.getElementById("stick");
+let stickId=null;
+
+function updateStick(e){
+ const r=stickArea.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ let max=r.width*.32;
+ let len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ touchMove.x=dx/max;
+ touchMove.y=dy/max;
+ stick.style.left=(r.width/2-25+dx)+"px";
+ stick.style.top=(r.height/2-25+dy)+"px";
+}
+
+function resetStick(){
+ stickId=null;
+ touchMove={x:0,y:0};
+ stick.style.left="calc(50% - 25px)";
+ stick.style.top="calc(50% - 25px)";
+}
+
+stickArea.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ stickId=e.pointerId;
+ stickArea.setPointerCapture(e.pointerId);
+ updateStick(e);
+});
+stickArea.addEventListener("pointermove",e=>{
+ if(e.pointerId===stickId)updateStick(e);
+});
+stickArea.addEventListener("pointerup",resetStick);
+stickArea.addEventListener("pointercancel",resetStick);
+
+document.getElementById("interact").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ if(twistActive)twistWire();
+ else interact();
+});
+
+// 手機專用擰鐵絲按鈕
+const twistButton=document.getElementById("twistBtn");
+
+twistButton.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ e.stopPropagation();
+});
+
+twistButton.addEventListener("click",e=>{
+ e.preventDefault();
+ e.stopPropagation();
+ twistWire();
+});
+
+function move(){
+ if(!running||paused||dialogOpen)return;
+ let dx=0,dy=0;
+ if(keys["w"]||keys["arrowup"])dy--;
+ if(keys["s"]||keys["arrowdown"])dy++;
+ if(keys["a"]||keys["arrowleft"])dx--;
+ if(keys["d"]||keys["arrowright"])dx++;
+ dx+=touchMove.x;
+ dy+=touchMove.y;
+
+ if(dx||dy){
+  let len=Math.hypot(dx,dy);
+  dx/=len;dy/=len;
+  player.x+=dx*player.speed;
+  player.y+=dy*player.speed;
+  player.direction=Math.atan2(dy,dx);
+ }
+ player.x=Math.max(50,Math.min(W-50,player.x));
+ player.y=Math.max(100,Math.min(H-50,player.y));
+
+ camera.x=Math.max(0,Math.min(W-vw,player.x-vw/2));
+ camera.y=Math.max(0,Math.min(H-vh,player.y-vh/2));
+}
+
+function drawBox(x,y,w,h){
+ ctx.fillStyle="#9d713f";
+ ctx.fillRect(x,y,w,h);
+ ctx.strokeStyle="#654529";ctx.strokeRect(x,y,w,h);
+ ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h);ctx.stroke();
+}
+
+function drawShelf(x,y,w,h){
+ ctx.fillStyle="#3c4d40";ctx.fillRect(x,y,w,h);
+ ctx.fillStyle="#8d987d";ctx.fillRect(x,y+0,w,12);ctx.fillRect(x,y+h-12,w,12);
+ for(let i=0;i<Math.floor(w/60);i++)drawBox(x+10+i*60,y+20,45,40);
+ ctx.fillStyle="#29372e";ctx.fillRect(x,y+65,w,8);
+}
+
+function drawMachine(){
+ let x=665,y=365,w=270,h=190;
+ ctx.fillStyle="#0003";ctx.fillRect(x+15,y+15,w,h);
+ ctx.fillStyle="#193d34";ctx.fillRect(x,y,w,h);
+ ctx.strokeStyle="#0d2822";ctx.lineWidth=8;ctx.strokeRect(x,y,w,h);
+ ctx.fillStyle="#315b4e";ctx.fillRect(x+12,y+12,w-24,75);
+
+ ctx.fillStyle="#284c41";ctx.fillRect(x+20,y+18,125,63);
+ ctx.strokeStyle="#789186";ctx.lineWidth=3;ctx.strokeRect(x+20,y+18,125,63);
+ ctx.fillStyle="white";ctx.font="bold 15px sans-serif";
+ ctx.fillText("紙箱機",x+48,y+53);
+
+ ctx.fillStyle="#d4d4bf";ctx.fillRect(x+170,y+25,70,48);
+ ctx.fillStyle="#315b4e";ctx.font="13px sans-serif";
+ ctx.fillText("先關門",x+180,y+43);ctx.fillText("後操作",x+180,y+62);
+
+ ctx.fillStyle="#152b25";ctx.fillRect(x+18,y+100,w-36,70);
+
+ if(boxLoaded){
+  drawBox(x+35,y+125,200,35);
+ }else{
+  ctx.fillStyle="#b5864e";
+  ctx.fillRect(x+35,y+125,200,35);
+ }
+
+ ctx.strokeStyle=wireDone[0]?"#9ea8a2":"#c4b28c";
+ ctx.lineWidth=wireDone[0]?8:3;
+ ctx.beginPath();ctx.moveTo(x+70,y+120);ctx.lineTo(x+70,y+162);ctx.stroke();
+ ctx.strokeStyle=wireDone[1]?"#9ea8a2":"#c4b28c";
+ ctx.beginPath();ctx.moveTo(x+205,y+120);ctx.lineTo(x+205,y+162);ctx.stroke();
+
+ for(let i=0;i<2;i++){
+  if(wireDone[i]){
+   let xx=x+(i===0?70:205);
+   ctx.strokeStyle="#d1d2c7";ctx.lineWidth=3;
+   ctx.beginPath();
+   for(let j=0;j<8;j++)ctx.lineTo(xx+(j%2?4:-4),y+125+j*5);
+   ctx.stroke();
+  }
+ }
+
+ ctx.fillStyle="#273e36";ctx.fillRect(x-10,y+h,w+20,18);
+
+ // 控制面板
+ ctx.fillStyle="#d1ceba";ctx.fillRect(x+w+20,y+75,55,100);
+ ctx.strokeStyle="#888b7c";ctx.strokeRect(x+w+20,y+75,55,100);
+ ctx.fillStyle="#c75c4a";ctx.beginPath();ctx.arc(x+w+47,y+92,7,0,7);ctx.fill();
+ ctx.fillStyle="#5eaa71";ctx.beginPath();ctx.arc(x+w+47,y+120,8,0,7);ctx.fill();
+ ctx.fillStyle="#d18a51";ctx.beginPath();ctx.arc(x+w+47,y+148,8,0,7);ctx.fill();
+
+ // 轉盤
+ ctx.save();ctx.translate(x+w+100,y+100);ctx.rotate(wheelAngle);
+ ctx.strokeStyle="#aab2a8";ctx.lineWidth=8;
+ ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle="#d4ddd1";ctx.lineWidth=5;
+ ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(24,0);
+ ctx.moveTo(0,-24);ctx.lineTo(0,24);ctx.stroke();
+ ctx.restore();
+
+ // 後方掛鉤
+ ctx.strokeStyle="#a5b1aa";ctx.lineWidth=8;
+ ctx.beginPath();ctx.moveTo(x+130,y-35);ctx.lineTo(x+130,y-8);
+ ctx.quadraticCurveTo(x+165,y-8,x+165,y-30);ctx.stroke();
+
+ ctx.fillStyle="#344c3d";ctx.font="14px sans-serif";
+ ctx.fillText("紙箱壓縮機",x+70,y+h+45);
+}
+
+function drawWireSource(obj,done){
+ ctx.save();ctx.translate(obj.x,obj.y);
+ ctx.strokeStyle=done?"#5d795e":"#b5b9b3";
+ ctx.lineWidth=5;ctx.beginPath();
+ ctx.ellipse(0,0,27,20,0,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle="#394b3b";ctx.font="13px sans-serif";
+ ctx.fillText(done?"已拿取":"鐵絲",-18,38);
+ ctx.restore();
+}
+
+function drawCar(){
+ let x=cartPlaced?800:O.cart.x;
+ let y=cartPlaced?650:O.cart.y;
+
+ ctx.fillStyle="#444";
+ ctx.fillRect(x-65,y-10,130,15);
+ ctx.fillStyle="#aaa";
+ ctx.fillRect(x-60,y-12,120,4);
+
+ ctx.fillStyle="#888";
+ for(let dx of [-48,48]){
+  ctx.beginPath();ctx.arc(x+dx,y+15,11,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#333";ctx.lineWidth=3;ctx.stroke();
+ }
+
+ ctx.fillStyle="#ddd";ctx.font="13px sans-serif";
+ ctx.fillText("平板車",x-22,y+45);
+}
+
+function drawBall(x,y){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle="#a87943";ctx.beginPath();ctx.ellipse(0,0,53,38,.2,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#e1bc83";ctx.lineWidth=5;
+ for(let i=-2;i<=2;i++){
+  ctx.beginPath();ctx.moveTo(-40,i*10);
+  ctx.quadraticCurveTo(0,i*10-15,40,i*10);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function drawPlayer(){
+ ctx.save();ctx.translate(player.x,player.y);
+ ctx.fillStyle="#0004";ctx.beginPath();ctx.ellipse(0,12,19,9,0,0,7);ctx.fill();
+ ctx.fillStyle="#397c50";ctx.fillRect(-13,-13,26,31);
+ ctx.fillStyle="#e2b58f";ctx.beginPath();ctx.arc(0,-23,12,0,7);ctx.fill();
+ ctx.fillStyle="#44362b";ctx.beginPath();ctx.arc(0,-28,12,Math.PI,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#303a35";ctx.fillRect(-12,14,9,12);ctx.fillRect(3,14,9,12);
+ ctx.restore();
+}
+
+function drawCarriedWire(){
+ if(!wireHeld)return;
+ ctx.strokeStyle="#d9d9cc";ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.ellipse(player.x+20,player.y-25,15,9,0,0,Math.PI*2);
+ ctx.stroke();
+}
+
+function drawCarriedBox(){
+ if(!boxHeld)return;
+ ctx.save();
+ ctx.translate(player.x+20,player.y-35);
+ ctx.fillStyle="#b88750";
+ ctx.fillRect(-28,-16,56,32);
+ ctx.strokeStyle="#654529";
+ ctx.lineWidth=2;
+ ctx.strokeRect(-28,-16,56,32);
+ ctx.beginPath();
+ ctx.moveTo(0,-16);ctx.lineTo(0,16);
+ ctx.stroke();
+ ctx.restore();
+}
+
+// 雙手順時針扭轉動畫
+function drawTwistHands(){
+ if(!twistActive)return;
+
+ let target=wireHeld===1?O.tie1:O.tie2;
+ let t=performance.now()/350;
+
+ ctx.save();
+ ctx.translate(target.x,target.y);
+
+ // 順時針旋轉方向提示
+ ctx.strokeStyle="#ffe0a9";
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.arc(0,0,48,-Math.PI/2,Math.PI*1.15);
+ ctx.stroke();
+
+ let a=Math.PI*1.15;
+ ctx.fillStyle="#ffe0a9";
+ ctx.beginPath();
+ ctx.moveTo(Math.cos(a)*48,Math.sin(a)*48);
+ ctx.lineTo(Math.cos(a-.28)*60,Math.sin(a-.28)*60);
+ ctx.lineTo(Math.cos(a+.28)*60,Math.sin(a+.28)*60);
+ ctx.closePath();
+ ctx.fill();
+
+ // 兩隻手交替順時針轉動
+ for(let i=0;i<2;i++){
+  let angle=t+i*Math.PI;
+
+  ctx.save();
+  ctx.rotate(angle);
+
+  // 手臂
+  ctx.strokeStyle="#e2b58f";
+  ctx.lineWidth=13;
+  ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(0,-65);
+  ctx.lineTo(0,-18);
+  ctx.stroke();
+
+  // 手掌
+  ctx.fillStyle="#e2b58f";
+  ctx.beginPath();
+  ctx.ellipse(0,-15,12,10,0,0,Math.PI*2);
+  ctx.fill();
+
+  // 手指
+  ctx.strokeStyle="#f0c6a5";
+  ctx.lineWidth=3;
+  for(let j=-1;j<=1;j++){
+   ctx.beginPath();
+   ctx.moveTo(j*5,-18);
+   ctx.lineTo(j*6,-29);
+   ctx.stroke();
+  }
+
+  ctx.restore();
+ }
+
+ ctx.fillStyle="#fff2c9";
+ ctx.font="bold 15px sans-serif";
+ ctx.textAlign="center";
+ ctx.fillText("順時針 ↻",0,83);
+ ctx.textAlign="left";
+
+ ctx.restore();
+}
+
+function getTarget(){
+ let candidates=[];
+
+ if(step===0)candidates.push({obj:O.boxSource,name:"拿起拆平紙箱"});
+ if(step===1)candidates.push({obj:O.boxSlot,name:"把紙箱放進紙箱機"});
+ if(step===2)candidates.push({obj:O.door,name:"拉下紙箱機機門"});
+ if(step===3)candidates.push({obj:O.down,name:"按下下降按鈕"});
+ if(step===4)candidates.push({obj:O.hook,name:"固定後方掛鉤"});
+ if(step===5)candidates.push({obj:O.wheel,name:"轉動右下方轉盤"});
+ if(step===6)candidates.push({obj:O.wire1,name:"拿起第一根鐵絲"});
+ if(step===7&&!wirePlaced[0])candidates.push({obj:O.tie1,name:"將鐵絲放到紙箱左側"});
+ if(step===8)candidates.push({obj:O.wire2,name:"拿起第二根鐵絲"});
+ if(step===9&&!wirePlaced[1])candidates.push({obj:O.tie2,name:"將鐵絲放到紙箱右側"});
+ if(step===10)candidates.push({obj:O.cart,name:"放置小平板車"});
+ if(step===11)candidates.push({obj:O.up,name:"按下上升按鈕"});
+ if(step===12)candidates.push({obj:O.ball,name:"手動拉出紙球"});
+
+ let nearest=null,min=100;
+ for(const c of candidates){
+  let d=distance(player,c.obj);
+  if(d<min){min=d;nearest=c}
+ }
+ return nearest;
+}
+
+function drawMarkers(){
+ let target=getTarget();
+ const p=document.getElementById("prompt");
+ if(!target||dialogOpen||twistActive){p.style.display="none";return;}
+ let x=target.obj.x-camera.x;
+ let y=target.obj.y-camera.y;
+ animation+=.08;
+ let r=22+Math.sin(animation)*5;
+ ctx.save();ctx.strokeStyle="#b7f3a8";ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle="#c8f5bb";ctx.font="bold 16px sans-serif";
+ ctx.fillText("E",x-5,y+6);ctx.restore();
+ p.style.display="block";
+ p.innerHTML=target.name+"　<span>[ E ]</span>";
+}
+
+function world(){
+ ctx.fillStyle="#b9b5a5";ctx.fillRect(0,0,W,H);
+ for(let x=0;x<W;x+=100)for(let y=0;y<H;y+=100){
+  ctx.fillStyle=((x+y)/100)%2===0?"#c8c4b4":"#bdb9aa";
+  ctx.fillRect(x,y,100,100);
+  ctx.strokeStyle="#aaa797";ctx.strokeRect(x,y,100,100);
+ }
+
+ ctx.fillStyle="#65736a";
+ ctx.fillRect(0,0,W,75);ctx.fillRect(0,0,75,H);
+ ctx.fillRect(W-75,0,75,H);ctx.fillRect(0,H-75,W,75);
+
+ drawShelf(180,170,260,130);
+ drawShelf(1250,170,350,130);
+ drawShelf(150,980,330,120);
+
+ for(let i=0;i<5;i++){
+  drawBox(230+i*48,250,42,40);
+  drawBox(1300+i*50,250,45,42);
+  drawBox(200+i*55,1030,45,40);
+ }
+
+ // 紙箱區
+ ctx.fillStyle="#53694f";
+ ctx.fillRect(455,865,145,120);
+ ctx.strokeStyle="#d3d5a8";
+ ctx.lineWidth=3;
+ ctx.strokeRect(455,865,145,120);
+ ctx.fillStyle="#fff";
+ ctx.font="bold 16px sans-serif";
+ ctx.fillText("拆平紙箱區",465,855);
+
+ if(!boxHeld&&!boxLoaded){
+  drawBox(480,890,85,20);
+  drawBox(485,910,85,20);
+  drawBox(490,930,85,20);
+ }
+
+ drawMachine();
+ drawWireSource(O.wire1,wirePlaced[0]);
+ drawWireSource(O.wire2,wirePlaced[1]);
+ drawCar();
+
+ // 紙球留在平板車上
+ if(ballOut){
+  drawBall(800,cartPlaced?600:ballY);
+ }
+
+ drawPlayer();
+ drawCarriedWire();
+ drawCarriedBox();
+ drawTwistHands();
+}
+
+function loop(){
+ requestAnimationFrame(loop);
+ if(!running)return;
+ if(!paused&&!dialogOpen)move();
+
+ ctx.clearRect(0,0,vw,vh);
+ ctx.save();
+ ctx.translate(-camera.x,-camera.y);
+ world();
+ ctx.restore();
+ drawMarkers();
+
+ if(paused){
+  ctx.fillStyle="#0009";ctx.fillRect(0,0,vw,vh);
+  ctx.fillStyle="white";ctx.textAlign="center";
+  ctx.font="bold 30px sans-serif";
+  ctx.fillText("遊戲暫停",vw/2,vh/2);
+  ctx.font="16px sans-serif";
+  ctx.fillText("按 ESC 繼續",vw/2,vh/2+40);
+  ctx.textAlign="left";
+ }
+}
+
+updateHUD();
+loop();
+</script>
+</body>
+</html>
